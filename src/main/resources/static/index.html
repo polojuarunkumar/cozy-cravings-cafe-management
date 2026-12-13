@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Home · Cozy Cravings</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav></nav>
+<section class="hero">
+  <div>
+    <small>A LITTLE COMFORT IN EVERY BITE</small>
+    <h1>Good food.<br>Cozy moments.</h1>
+    <p>Discover your favourites, order online, and enjoy the comfort of Cozy Cravings.</p>
+    <a class="button" href="menu.html">Explore Menu →</a>
+  </div>
+</section>
+<main>
+<h2>What our customers say</h2>
+<div id="reviews" class="grid"></div>
+</main>
+<script src="app.js"></script>
+<script>
+nav();
+api('/reviews').then(list => $('reviews').innerHTML = list.slice(-6).reverse().map(r =>
+    `<div class="card">${'★'.repeat(r.rating)}<p>${esc(r.comment)}</p><small>${esc(r.customerName)}</small></div>`
+).join('') || '<p>No reviews yet.</p>');
+</script>
+</body>
+</html>

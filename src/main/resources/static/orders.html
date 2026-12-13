@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Orders · Cozy Cravings</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav></nav>
+<main>
+<h2>📋 My Orders</h2>
+<p>Track your delicious journey!</p>
+<div class="card scroll"><table id="orders"></table></div>
+<div id="details"></div>
+</main>
+<script src="app.js"></script>
+<script>
+let orders = [], reviewed = new Set(), selected;
+async function review(e, orderId) {
+    e.preventDefault();
+    const f = new FormData(e.target);
+    await api('/reviews', 'POST', { orderId, rating: Number(f.get('rating')), comment: f.get('comment') });
+    await load();
+    view(orderId);
+}
+function view(id) {
+    selected = id;
+    const o = orders.find(x => x.id === id);
+    $('details').innerHTML = `
+        <div class="card">
+          <h3>Bill for order #${o.id}</h3>
+          <p>${place(o)}<br>${lines(o)}</p>
+          <p>Subtotal ${money(o.subtotal)} · Tax ${money(o.tax)} · <b>Total ${money(o.total)}</b> · ${o.paid ? 'Paid' : 'Unpaid'}</p>
+          <p>Status: ${badge(o.status)} Payment: ${payBadge(o)}</p>
+          ${o.status !== 'COMPLETED' ? '<p>You can review this order once it is completed.</p>'
+          : reviewed.has(o.id) ? '<p>Thanks, you have reviewed this order.</p>' : `
+          <form onsubmit="review(event, ${o.id})">
+            <select name="rating">${[5, 4, 3, 2, 1].map(n => `<option value="${n}">${n} stars</option>`).join('')}</select>
+            <input name="comment" placeholder="Your review" maxlength="500">
+            <button>Submit review</button>
+          </form>`}
+        </div>`;
+}
+const payBadge = o => `<span class="badge ${o.paid ? 'COMPLETED' : 'PREPARING'}">${o.paid ? 'Paid' : 'Unpaid'}</span>`;
+async function load() {
+    reviewed = new Set((await api('/reviews')).map(r => r.orderId));
+    orders = await api('/orders');
+    $('orders').innerHTML = !orders.length ? '<tr><td>No orders yet.</td></tr>'
+        : '<tr><th>Order ID</th><th>Date & Time</th><th>Items</th><th>Total Amount</th><th>Status</th><th>Payment</th><th></th></tr>'
+        + orders.map(o => `<tr><td>#${o.id}</td><td>${when(o)}</td>
+            <td>${o.lines.reduce((n, l) => n + l.quantity, 0)}</td><td>${money(o.total)}</td>
+            <td>${badge(o.status)}</td><td>${payBadge(o)}</td><td><button onclick="view(${o.id})">View</button></td></tr>`).join('');
+    if (selected && orders.some(o => o.id === selected) && !document.activeElement.closest('form')) view(selected);
+}
+(async () => {
+    await nav('CUSTOMER');
+    await load();
+    setInterval(() => { if (!document.activeElement.closest('form')) load(); }, 3000);
+})();
+</script>
+</body>
+</html>

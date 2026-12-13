@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard · Cozy Cravings</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="dash">
+<nav></nav>
+<main>
+<div id="overview" hidden>
+  <h2>📊 Admin Dashboard</h2>
+  <p>Overview of your café</p>
+  <div class="grid" id="stats"></div>
+  <div class="split section-gap-sm" id="reports">
+    <div class="card"><h3>Sales Overview (last 7 days)</h3><div id="chart"></div></div>
+    <div class="card"><h3>Menu Categories</h3><div id="pie"></div></div>
+  </div>
+  <div class="card" id="report"></div>
+</div>
+<h2 id="billing">Billing</h2>
+<div class="card scroll"><table id="bills"></table></div>
+<div id="admin" hidden>
+  <h2 id="inventory">Menu and Inventory</h2>
+  <div class="card scroll"><table id="menu"></table></div>
+  <form class="card" id="itemForm">
+    <h3>Add item</h3>
+    <input name="name" placeholder="Name" required>
+    <input name="category" list="cats" placeholder="Category (pick or type)" required>
+    <datalist id="cats"></datalist>
+    <input name="description" placeholder="Description">
+    <input name="price" type="number" min="1" step="0.01" placeholder="Price" required>
+    <input name="image" placeholder="Image URL (optional)">
+    <input name="stock" type="number" min="0" placeholder="Stock" required>
+    <button>Add</button>
+  </form>
+  <h2 id="employees">Employees</h2>
+  <div class="card scroll"><table id="staff"></table></div>
+  <form class="card" id="employeeForm">
+    <h3>Add employee</h3>
+    <input name="name" placeholder="Name" required>
+    <input name="email" type="email" placeholder="Email" required>
+    <input name="phone" placeholder="Phone">
+    <input name="password" type="password" placeholder="Password" minlength="6" required>
+    <select name="role"><option>KITCHEN</option><option>CASHIER</option><option>ADMIN</option></select>
+    <button>Add</button>
+  </form>
+  <h2 id="tables">Table QR Codes</h2>
+  <div class="card">
+    <input id="tableNo" type="number" min="1" max="100" value="1">
+    <button id="showQr">Show QR code</button>
+    <p><img id="qr" class="qr" alt=""></p>
+  </div>
+</div>
+</main>
+<script src="app.js"></script>
+<script>
+let user, menu = [];
+const catOf = i => (i.category || 'Other').trim();
+async function pay(id) {
+    await api(`/staff/orders/${id}/pay`, 'POST');
+    load();
+}
+async function saveItem(id) {
+    const item = menu.find(i => i.id === id);
+    await api('/staff/menu/' + id, 'PUT', { ...item, category: $('category' + id).value || 'Other', price: $('price' + id).value, stock: $('stock' + id).value });
+    load();
+}
+async function remove(path) {
+    if (!confirm('Remove this?')) return;
+    await api(path, 'DELETE');
+    load();
+}
+function lineChart(days) {
+    const max = Math.max(...days.map(d => d[1]), 1);
+    const points = days.map(([date, value], i) => ({ x: 30 + i * 70, y: 150 - value / max * 120, date, value }));
+    return `<svg viewBox="0 0 480 180">
+        <polyline fill="none" stroke="#7a4a30" stroke-width="2" points="${points.map(p => p.x + ',' + p.y).join(' ')}"/>
+        ${points.map(p => `<circle cx="${p.x}" cy="${p.y}" r="4" fill="#7a4a30"/>
+        <text x="${p.x}" y="${p.y - 10}" text-anchor="middle">₹${Math.round(p.value)}</text>
+        <text x="${p.x}" y="172" text-anchor="middle">${new Date(p.date).toLocaleDateString('en-IN', { weekday: 'short' })}</text>`).join('')}
+    </svg>`;
+}
+function pieChart(items) {
+    if (!items.length) return '<p>No menu items.</p>';
+    const colors = ['#7a4a30', '#4a7fd6', '#f4a62a', '#f8cf91', '#7fae6e', '#b56576'];
+    const groups = {};
+    for (const i of items) {
+        const name = catOf(i), key = name.toLowerCase();
+        groups[key] = groups[key] || { name, n: 0 };
+        groups[key].n++;
+    }
+    let start = 0;
+    const parts = Object.values(groups).map(({ name, n }, i) => {
+        const from = start;
+        start += n / items.length * 100;
+        return { name, n, color: colors[i % colors.length], from, to: start };
+    });
+    return `<div class="pie" style="background:conic-gradient(${parts.map(p => `${p.color} ${p.from}% ${p.to}%`).join()})"></div>`
+        + parts.map(p => `<div><span class="dot" style="background:${p.color}"></span>${esc(p.name)}: ${p.n} item${p.n > 1 ? 's' : ''} (${Math.round(p.to - p.from)}%)</div>`).join('')
+        + `<p><b>${items.length} items in total</b></p>`;
+}
+async function load() {
+    const orders = await api('/staff/orders');
+    $('bills').innerHTML = '<tr><th>Order</th><th>Customer</th><th>Items</th><th>Total</th><th></th></tr>'
+        + orders.reverse().map(o => `<tr><td>#${o.id}<br>${place(o)}</td><td>${esc(o.customer.name)}</td>
+            <td>${lines(o)}</td><td>${money(o.total)}</td>
+            <td>${o.paid ? 'Paid' : `<button onclick="pay(${o.id})">Mark paid</button>`}</td></tr>`).join('');
+    if (user.role !== 'ADMIN') return;
+
+    const r = await api('/staff/report');
+    menu = await api('/menu');
+    $('stats').innerHTML = stat('Total Orders', r.orders) + stat('Total Sales', money(r.revenue), 'COMPLETED')
+        + stat('Menu Items', menu.length, 'NEW') + stat('Customers', r.customers, 'PREPARING');
+    $('report').innerHTML = `<h3>Items sold</h3>${Object.entries(r.itemsSold).map(([name, n]) => `${esc(name)}: ${n}`).join('<br>') || 'No sales yet.'}
+        <p>Unpaid bills: <b>${money(r.unpaid)}</b></p>`;
+    $('chart').innerHTML = lineChart(Object.entries(r.dailySales));
+    $('pie').innerHTML = pieChart(menu);
+    $('cats').innerHTML = [...new Set(menu.map(catOf))].map(c => `<option value="${esc(c)}">`).join('');
+    $('menu').innerHTML = '<tr><th>Item</th><th>Category</th><th>Price</th><th>Stock</th><th></th></tr>'
+        + menu.map(i => `<tr><td>${esc(i.name)}</td>
+            <td><input id="category${i.id}" value="${esc(i.category || '')}" placeholder="Category"></td>
+            <td><input id="price${i.id}" type="number" value="${i.price}"></td>
+            <td><input id="stock${i.id}" type="number" value="${i.stock}"></td>
+            <td><button onclick="saveItem(${i.id})">Save</button> <button onclick="remove('/staff/menu/${i.id}')">Delete</button></td></tr>`).join('');
+    $('staff').innerHTML = (await api('/staff/employees')).map(e => `<tr><td>${esc(e.name)}</td><td>${esc(e.email)}</td><td>${e.role}</td>
+        <td>${e.id === user.id ? '' : `<button onclick="remove('/staff/employees/${e.id}')">Remove</button>`}</td></tr>`).join('');
+}
+for (const [id, path] of [['itemForm', '/staff/menu'], ['employeeForm', '/staff/employees']]) {
+    $(id).onsubmit = async e => {
+        e.preventDefault();
+        await api(path, 'POST', Object.fromEntries(new FormData(e.target)));
+        e.target.reset();
+        load();
+    };
+}
+$('showQr').onclick = () => $('qr').src = '/api/staff/qr/' + Number($('tableNo').value);
+(async () => {
+    user = await nav('CASHIER', 'ADMIN');
+    $('admin').hidden = $('overview').hidden = user.role !== 'ADMIN';
+    await load();
+})();
+</script>
+</body>
+</html>

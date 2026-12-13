@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kitchen · Cozy Cravings</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="dash">
+<nav></nav>
+<main>
+<h2>👨‍🍳 Kitchen Dashboard</h2>
+<p>Manage incoming orders</p>
+<div class="grid" id="stats"></div>
+<h3 class="section-gap">Active Orders</h3>
+<div class="card scroll"><table id="active"></table></div>
+<h3>Recently Completed</h3>
+<div class="card scroll"><table id="done"></table></div>
+</main>
+<script src="app.js"></script>
+<script>
+async function advance(id) {
+    await api(`/staff/orders/${id}/advance`, 'POST');
+    load();
+}
+const rows = list => !list.length ? '<tr><td>Nothing here.</td></tr>'
+    : '<tr><th>Order ID</th><th>Type</th><th>Items</th><th>Status</th><th>Time</th><th>Action</th></tr>'
+    + list.map(o => `<tr><td>#${o.id}</td><td>${place(o)}</td><td>${lines(o)}</td><td>${badge(o.status)}</td><td>${when(o)}</td>
+        <td>${o.status === 'COMPLETED' ? '' : `<button onclick="advance(${o.id})">${o.status === 'NEW' ? 'Start' : 'Done'}</button>`}</td></tr>`).join('');
+async function load() {
+    const orders = await api('/staff/orders');
+    $('stats').innerHTML = ['NEW', 'PREPARING', 'COMPLETED']
+        .map(s => stat(label(s), orders.filter(o => o.status === s).length, s)).join('');
+    $('active').innerHTML = rows(orders.filter(o => o.status !== 'COMPLETED'));
+    $('done').innerHTML = rows(orders.filter(o => o.status === 'COMPLETED').slice(-10).reverse());
+}
+(async () => {
+    await nav('KITCHEN', 'ADMIN');
+    await load();
+    setInterval(load, 5000);
+})();
+</script>
+</body>
+</html>

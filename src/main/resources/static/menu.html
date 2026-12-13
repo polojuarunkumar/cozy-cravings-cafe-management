@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Menu · Cozy Cravings</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav></nav>
+<main>
+<div class="center">
+  <h1>Our Menu</h1>
+  <p>Delicious food, just for you!</p>
+  <p id="where"></p>
+  <div id="chips"></div>
+</div>
+<div id="menu" class="grid"></div>
+</main>
+<script src="app.js"></script>
+<script>
+let items = [];
+const catOf = i => (i.category || 'Other').trim();
+function add(id, button) {
+    const c = cart();
+    c[id] = (c[id] || 0) + 1;
+    saveCart(c);
+    button.textContent = `In cart: ${c[id]}`;
+}
+function show(category) {
+    for (const b of $('chips').children) b.classList.toggle('on', b.textContent === category);
+    $('menu').innerHTML = items.filter(i => category === 'All' || catOf(i) === category).map(i => `
+        <div class="card food">
+          <img src="${esc(i.image || 'img/burger.jpg')}" alt="${esc(i.name)}">
+          <h3>${esc(i.name)}</h3>
+          <p>${esc(i.description)}</p>
+          <p><b>${money(i.price)}</b></p>
+          <button onclick="add(${i.id}, this)" ${i.stock ? '' : 'disabled'}>${i.stock ? 'Add to Cart' : 'Sold out'}</button>
+        </div>`).join('');
+}
+(async () => {
+    await nav('CUSTOMER');
+    const t = sessionStorage.getItem('table');
+    $('where').textContent = t ? 'Ordering for table ' + t : '';
+    items = await api('/menu');
+    $('chips').innerHTML = ['All', ...new Set(items.map(catOf))]
+        .map(c => `<button class="chip">${esc(c)}</button>`).join('');
+    for (const b of $('chips').children) b.onclick = () => show(b.textContent);
+    show('All');
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Register · Cozy Cravings</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav></nav>
+<main>
+<form class="card" id="form">
+  <h2 id="heading">Customer registration</h2>
+  <div class="tabs" id="portal">
+    <button type="button" class="chip on" data-portal="CUSTOMER">Customer</button>
+    <button type="button" class="chip" data-portal="EMPLOYEE">Employee</button>
+    <button type="button" class="chip" data-portal="ADMIN">Admin</button>
+  </div>
+  <input name="name" placeholder="Name" required>
+  <input name="email" type="email" placeholder="Email" required>
+  <input name="phone" placeholder="Phone (10 digits)" pattern="[0-9]{10}" required>
+  <input name="password" type="password" placeholder="Password (6+ characters)" minlength="6" required>
+  <select id="role" hidden>
+    <option value="KITCHEN">Kitchen staff</option>
+    <option value="CASHIER">Cashier</option>
+  </select>
+  <input id="code" name="accessCode" placeholder="Access code" hidden>
+  <button>Register</button>
+  <p>Already registered? <a href="login.html">Log in</a></p>
+  <p>Demo app: don't use a real password.</p>
+</form>
+</main>
+<script src="app.js"></script>
+<script>
+nav();
+let portal = 'CUSTOMER';
+const names = { CUSTOMER: 'Customer', EMPLOYEE: 'Employee', ADMIN: 'Admin' };
+function pick(p) {
+    portal = p;
+    for (const b of $('portal').children) b.classList.toggle('on', b.dataset.portal === p);
+    $('heading').textContent = names[p] + ' registration';
+    $('role').hidden = p !== 'EMPLOYEE';
+    $('code').hidden = p === 'CUSTOMER';
+    $('code').required = p !== 'CUSTOMER';
+    $('code').placeholder = p === 'ADMIN' ? 'Admin access code' : 'Staff access code';
+}
+$('portal').onclick = e => { if (e.target.dataset.portal) pick(e.target.dataset.portal); };
+$('form').onsubmit = async e => {
+    e.preventDefault();
+    const f = Object.fromEntries(new FormData(e.target));
+    f.role = portal === 'ADMIN' ? 'ADMIN' : portal === 'EMPLOYEE' ? $('role').value : 'CUSTOMER';
+    if (portal === 'CUSTOMER') delete f.accessCode;
+    await api('/auth/register', 'POST', f);
+    alert('Registered. Please log in.');
+    location.href = 'login.html?portal=' + portal;
+};
+</script>
+</body>
+</html>

@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cart · Cozy Cravings</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav></nav>
+<main>
+<h2>🛒 Your Cart</h2>
+<div class="split">
+  <div>
+    <div class="card scroll" id="cart"></div>
+    <a class="button chip" href="menu.html">← Continue Shopping</a>
+  </div>
+  <form class="card checkout" id="checkout">
+    <h3>Order Type</h3>
+    <label><input type="radio" name="type" value="DINE_IN" checked>Dine-In</label><br>
+    <label><input type="radio" name="type" value="TAKEAWAY">Takeaway</label><br>
+    <label><input type="radio" name="type" value="PICKUP">Pickup</label>
+    <input id="table" type="number" min="1" max="100" placeholder="Table number">
+    <h3>Total Amount: <span id="total"></span></h3>
+    <p><small>Tax is added on the bill.</small></p>
+    <button id="submit">Place Order →</button>
+  </form>
+</div>
+</main>
+<script src="app.js"></script>
+<script>
+let items = [];
+function change(id, by) {
+    const c = cart();
+    c[id] += by;
+    if (c[id] < 1) delete c[id];
+    saveCart(c);
+    render();
+}
+function render() {
+    const c = cart();
+    for (const id in c) if (!items.some(i => i.id == id)) delete c[id];
+    saveCart(c);
+    const chosen = items.filter(i => c[i.id]);
+    $('total').textContent = money(chosen.reduce((sum, i) => sum + i.price * c[i.id], 0));
+    $('submit').disabled = !chosen.length;
+    $('cart').innerHTML = !chosen.length ? '<p>Your cart is empty.</p>' : `
+        <table><tr><th>Item</th><th>Price</th><th>Quantity</th><th>Total</th><th></th></tr>${chosen.map(i => `<tr>
+          <td><img class="thumb" src="${esc(i.image || 'img/burger.jpg')}" alt="">${esc(i.name)}</td>
+          <td>${money(i.price)}</td>
+          <td><button class="chip" onclick="change(${i.id}, -1)">−</button> ${c[i.id]} <button class="chip" onclick="change(${i.id}, 1)">+</button></td>
+          <td><b>${money(i.price * c[i.id])}</b></td>
+          <td><button class="chip" onclick="change(${i.id}, -${c[i.id]})" title="Remove">🗑</button></td></tr>`).join('')}</table>`;
+}
+const type = () => new FormData($('checkout')).get('type');
+$('checkout').onchange = () => $('table').hidden = type() !== 'DINE_IN';
+$('checkout').onsubmit = async e => {
+    e.preventDefault();
+    await api('/orders', 'POST', { items: cart(), type: type(), tableNumber: Number($('table').value) || null });
+    saveCart({});
+    location.href = 'orders.html';
+};
+(async () => {
+    await nav('CUSTOMER');
+    $('table').value = sessionStorage.getItem('table') || '';
+    items = await api('/menu');
+    render();
+})();
+</script>
+</body>
+</html>

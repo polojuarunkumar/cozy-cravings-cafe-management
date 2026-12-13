@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Login · Cozy Cravings</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav></nav>
+<main>
+<form class="card" id="form">
+  <h2 id="heading">Customer login</h2>
+  <div class="tabs" id="portal">
+    <button type="button" class="chip on" data-portal="CUSTOMER">Customer</button>
+    <button type="button" class="chip" data-portal="EMPLOYEE">Employee</button>
+    <button type="button" class="chip" data-portal="ADMIN">Admin</button>
+  </div>
+  <input name="email" type="email" placeholder="Email" required>
+  <input name="password" type="password" placeholder="Password" required>
+  <button>Log in</button>
+  <p>New here? <a href="register.html">Register</a></p>
+</form>
+</main>
+<script src="app.js"></script>
+<script>
+nav();
+let portal = new URLSearchParams(location.search).get('portal') || 'CUSTOMER';
+const names = { CUSTOMER: 'Customer', EMPLOYEE: 'Employee', ADMIN: 'Admin' };
+function pick(p) {
+    portal = p;
+    for (const b of $('portal').children) b.classList.toggle('on', b.dataset.portal === p);
+    $('heading').textContent = names[p] + ' login';
+}
+$('portal').onclick = e => { if (e.target.dataset.portal) pick(e.target.dataset.portal); };
+pick(portal);
+$('form').onsubmit = async e => {
+    e.preventDefault();
+    const user = await api('/auth/login', 'POST', { ...Object.fromEntries(new FormData(e.target)), portal });
+    location.href = HOME[user.role];
+};
+</script>
+</body>
+</html>
